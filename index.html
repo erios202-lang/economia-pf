@@ -2764,12 +2764,12 @@ var ByteOrder;
     ByteOrder["BigEndian"] = "BigEndian";
     ByteOrder["LittleEndian"] = "LittleEndian";
 })(ByteOrder || (ByteOrder = {}));
-var REPLACEMENT = ' '.codePointAt(0);
+var REPLACEMENT = '�'.codePointAt(0);
 /**
  * Decodes a Uint8Array of data to a string using UTF-16.
  *
  * Note that this function attempts to recover from erronous input by
- * inserting the replacement character ( ) to mark invalid code points
+ * inserting the replacement character (�) to mark invalid code points
  * and surrogate pairs.
  *
  * @param input A Uint8Array containing UTF-16 encoded data
@@ -28796,12 +28796,15 @@ function entry(t,old=null,voiding=false){
  finally{buttons.forEach(b=>b.disabled=false);dialog.oncancel=null}
  };dialog.showModal()
 }
+const emailStorageKeyPF='pf.economia.lastEmail';
+function restoreEmailPF(){try{$('email').value=localStorage.getItem(emailStorageKeyPF)||''}catch{}}
+restoreEmailPF();
 function logout(message='Sesión cerrada.'){
  document.getElementById('pdfReady')?.close();
  $('box').close();$('box').replaceChildren();const last=token;version++;clearTimeout(timer);token='';db=null;page=0;
  $('area').hidden=$('exitBtn').hidden=true;$('login').hidden=false;
  for(let id of ['view','periodo','tabs'])$(id).replaceChildren();
- $('login').reset();$('pass').type='password';$('show').textContent='Mostrar';$('msg').textContent=message;$('enter').disabled=false;
+ $('login').reset();restoreEmailPF();$('pass').type='password';$('show').textContent='Mostrar';$('msg').textContent=message;$('enter').disabled=false;
  if(last)send({accion:'salir',token:last}).catch(()=>{})
 }
 $('show').onclick=()=>{let h=$('pass').type==='password';$('pass').type=h?'text':'password';$('show').textContent=h?'Ocultar':'Mostrar'};
@@ -28815,6 +28818,7 @@ $('login').onsubmit=async e=>{
  let r=await send({accion:'entrar',correo:$('email').value.trim(),clave:$('pass').value});
  if(seq!==version)return;
  if(!r.ok||!r.token){$('msg').textContent=r.error||'Revisa el correo y la contraseña.';return}
+ try{localStorage.setItem(emailStorageKeyPF,$('email').value.trim())}catch{}
  token=r.token;$('pass').value='';$('msg').textContent='Consultando Google Sheets…';
  expiryPF=Date.now()+29*60000;timer=setTimeout(()=>logout('Sesión vencida. Vuelve a entrar.'),29*60000);
  const response=await send({accion:'consultar',token});
