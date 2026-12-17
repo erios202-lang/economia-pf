@@ -15,7 +15,7 @@ body{background:linear-gradient(#e6eefb,#f5f7fc 65%);min-height:100vh}header{mar
 </style>
 <form id=login>
 <div class=card><small>ECONOMÍA PARROQUIAL</small><h2>Iniciar sesión</h2><small>Acceso de administración</small></div>
-<section><label>Correo electrónico<input id=email type=email autocomplete=username required placeholder="Tu correo"></label>
+<section><label>Correo electrónico<input id=email type=email autocomplete=username required placeholder="Tu correo" value="erios202@gmail.com"></label>
 <label for=pass>Contraseña</label><div id=secret><input id=pass type=password required autocomplete=current-password><button type=button id=show>Mostrar</button></div>
 <button class="primary full" id=enter>Entrar</button><p id=msg role=status></p></section></form>
 <div hidden id=area><div class=row><button id=prev aria-label="Anterior">‹</button><select aria-label="Periodo" id=periodo></select><button id=next aria-label="Siguiente">›</button></div><small id=notice>Google Sheets · PES 1.9</small><main id=view></main><nav id=tabs></nav></div>
@@ -28807,6 +28807,7 @@ function restoreEmailPF(){
  let value=rememberedEmailPF;
  try{value=value||localStorage.getItem(emailStorageKeyPF)||''}catch{}
  try{value=value||decodeURIComponent(document.cookie.split('; ').find(x=>x.startsWith('pfLastEmail='))?.slice(12)||'')}catch{}
+ value=value||'erios202@gmail.com';
  if(value){rememberedEmailPF=value;$('email').value=value; $('email').defaultValue=value}
 }
 restoreEmailPF();
