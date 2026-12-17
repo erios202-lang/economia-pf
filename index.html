@@ -28844,18 +28844,18 @@ $('login').onsubmit=async e=>{
 };
 function month(m){let s=new Date(m+'-01T12:00:00').toLocaleDateString('es-PA',{month:'long',year:'numeric'});return s[0].toUpperCase()+s.slice(1)}
 function summary(d,p){let rows=d.rows.filter(r=>r.date.startsWith(p)),start=d.rows.filter(r=>r.date.slice(0,p.length)<p).reduce((s,r)=>s+r.inc-r.out,d.opening),inc=rows.reduce((s,r)=>s+r.inc,0),out=rows.reduce((s,r)=>s+r.out,0);return {start,rows,inc,out,end:start+inc-out}}
-let reportMode=0,activityName='';
+let reportMode=0,activityName='',activityScope='month';
 function groupName(r){
  if(r.raw)return (db.cats.find(c=>String(c[0])===String(r.raw[3]))?.[1]||'Otra actividad')+(r.raw[4]?' N.º '+r.raw[4]:'');
  return ({'Tombola de adviento':'Tómbola de Adviento','Taller de adviento':'Taller de Adviento','Desayunos':'Desayuno parroquial','Retiro Prematrimonial':'Retiro prematrimonial','Patronales PES':'Fiestas patronales PES'})[r.name.trim()]||r.name.trim()
 }
 function getReport(){
- const year=period.slice(0,4),months=db.months.filter(x=>x.startsWith(year)),last=reportMode?months.at(-1):period;
- const base=summary(db,reportMode?year:period),names=[...new Set(base.rows.map(groupName))].sort((a,b)=>a.localeCompare(b,'es'));
+ const year=period.slice(0,4),months=db.months.filter(x=>x.startsWith(year)),last=reportMode===1||(reportMode===2&&activityScope==='year')?months.at(-1):period;
+ const base=summary(db,reportMode===1||(reportMode===2&&activityScope==='year')?year:period),names=[...new Set(base.rows.map(groupName))].sort((a,b)=>a.localeCompare(b,'es'));
  if(!names.includes(activityName))activityName=names[0]||'';
  const rows=base.rows.filter(x=>reportMode!==2||groupName(x)===activityName).sort((a,b)=>a.date.localeCompare(b.date));
  const sum=(k,a=rows)=>a.reduce((n,r)=>n+r[k],0),inc=sum('inc'),out=sum('out'),net=inc-out;
- const info=reportMode===2?'Por actividad':reportMode?'Balance anual':'Balance mensual';
+ const info=reportMode===2?'Informe por actividad':reportMode?'Balance anual':'Balance mensual';
  const data=reportMode===2?[]:[['Saldo inicial',money(base.start)]];
  data.push(['Ingresos',money(inc)],['Gastos',money(out)],['Resultado',money(net)]);
  const end=reportMode===2?net:base.end;
@@ -28863,6 +28863,7 @@ function getReport(){
  if(reportMode===1)tables.push(['Evolución mensual',['Mes','Ingresos','Gastos','Saldo final'],months.map(m=>{const a=summary(db,m);return [month(m).split(' ')[0],money(a.inc),money(a.out),money(a.end)]})]);
  let ops=rows.filter(x=>!x.tr),tr=rows.filter(x=>x.tr);
  tables.push(['Ingresos y gastos',['Periodo','Concepto','Ingreso','Gasto'],ops.map(r=>[r.date,(r.out?'G'+(ops.filter(x=>x.out).indexOf(r)+1)+' · ':'')+(r.raw?[groupName(r),r.raw[5],r.raw[8]].filter(Boolean).join(' · '):groupName(r)),r.inc?money(r.inc):'—',r.out?money(r.out):'—'])]);
+ if(reportMode===2){tables.pop();for(const [label,key] of [['Ingresos de la actividad','inc'],['Gastos de la actividad','out']]){const items=ops.filter(r=>r[key]);tables.push([label,['Fecha','Concepto','Ingreso','Gasto'],items.map(r=>[r.raw?String(r.raw[1]).slice(0,10):r.date,(r.raw?[r.raw[5]||groupName(r),r.raw[8]].filter(Boolean).join(' · '):groupName(r)),r.inc?money(r.inc):'—',r.out?money(r.out):'—'])])}}
  if(tr.length)tables.push(['Traslados internos',['Periodo','Actividad','Depósito','Retiro'],tr.map(r=>[r.date,groupName(r),r.bank>0?money(r.bank):'—',r.bank<0?money(-r.bank):'—'])]);
  const notes=[];
  if(reportMode!==2&&last>='2026-12'&&db.bank!==null){
@@ -28873,13 +28874,13 @@ function getReport(){
  }
  if(tr.length)notes.push('Los depósitos y retiros cambian la ubicación del dinero y conservan el total.');
  if(reportMode===2)notes.push('El resultado corresponde solo a la actividad seleccionada.');
- return {folders:reportMode===2?(ops.some(x=>x.date==='2026-11'&&['H40','H41'].includes(x.id))?['2026-11']:[]):(reportMode?months:[period]).filter(m=>m<='2026-11'),expenses:ops.filter(x=>x.out),names,info,periodTitle:reportMode?'Enero a '+month(last).toLowerCase():month(last),activity:reportMode===2?activityName:'',end,hero:reportMode===2?'Resultado de la actividad':last===today().slice(0,7)?'Saldo a la fecha':'Saldo al cierre',data,tables,notes,last,inc,out}
+ return {folders:reportMode===2?(ops.some(x=>x.date==='2026-11'&&['H40','H41'].includes(x.id))?['2026-11']:[]):(reportMode?months:[period]).filter(m=>m<='2026-11'),expenses:reportMode===2?[...ops.filter(x=>x.out),...ops.filter(x=>x.inc&&x.files?.length),...tr.filter(x=>x.files?.length)]:ops.filter(x=>x.out),names,info,periodTitle:reportMode===1||(reportMode===2&&activityScope==='year')?'Enero a '+month(last).toLowerCase():month(last),activity:reportMode===2?activityName:'',end,hero:reportMode===2?'Resultado de la actividad':last===today().slice(0,7)?'Saldo a la fecha':'Saldo al cierre',data,tables,notes,last,inc,out}
 }
 function reports(){
  let r=getReport();
  return '<h2>Informes económicos</h2><div class="row actions">'+['Mensual','Anual','Actividad'].map((n,i)=>'<button onclick="reportMode='+i+';render()" class="'+(i===reportMode?'primary':'')+'">'+n+'</button>').join('')+'</div>'+
- (reportMode===2?'<label>Actividad o concepto del año<select onchange="activityName=getReport().names[this.selectedIndex];render()">'+r.names.map(n=>'<option '+(n===r.activity?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label>':'')+
- '<div class=card><small>'+r.periodTitle+' · '+r.hero+'</small><h1>'+money(r.end)+'</h1></div><label style="display:flex;gap:10px;align-items:center;font-size:15px"><input style="width:auto" id=incl type=checkbox checked>Incluir facturas de gastos</label><small>'+(r.activity?'Solo se incluyen comprobantes vinculados a esta actividad.':'Las facturas se muestran junto al gasto correspondiente.')+'</small><button class="primary full" onclick="downloadReport(this)">Descargar PDF</button><section>'+r.data.map(a=>line(...a)).join('')+'</section>'+r.notes.map(n=>'<p class=note>'+esc(n)+'</p>').join('')+r.tables.map(([title,cols,items])=>'<section><h2>'+title+'</h2>'+(items.map(x=>line(x.slice(0,2).join(' · '),x[3]==='—'?cols[2]+' '+x[2]:cols[3]+' '+x[3])).join('')||'Sin movimientos')+'</section>').join('')
+ (reportMode===2?'<label>Alcance<select onchange="activityScope=this.value;activityName=&quot;&quot;;render()"><option value=month '+(activityScope==='month'?'selected':'')+'>Mes seleccionado</option><option value=year '+(activityScope==='year'?'selected':'')+'>Año completo</option></select></label><label>Actividad o concepto<select onchange="activityName=getReport().names[this.selectedIndex];render()">'+r.names.map(n=>'<option '+(n===r.activity?'selected':'')+'>'+esc(n)+'</option>').join('')+'</select></label>':'')+
+ '<div class=card><small>'+r.periodTitle+' · '+r.hero+'</small><h1>'+money(r.end)+'</h1></div><label style="display:flex;gap:10px;align-items:center;font-size:15px"><input style="width:auto" id=incl type=checkbox checked>'+ (reportMode===2?'Incluir comprobantes de ingresos, gastos y traslados':'Incluir facturas de gastos')+'</label><small>'+(r.activity?'Solo se incluyen comprobantes vinculados a esta actividad.':'Las facturas se muestran junto al gasto correspondiente.')+'</small><button class="primary full" onclick="downloadReport(this)">Descargar PDF</button><section>'+r.data.map(a=>line(...a)).join('')+'</section>'+r.notes.map(n=>'<p class=note>'+esc(n)+'</p>').join('')+r.tables.map(([title,cols,items])=>'<section><h2>'+title+'</h2>'+(items.map(x=>line(x.slice(0,2).join(' · '),x[3]==='—'?cols[2]+' '+x[2]:cols[3]+' '+x[3])).join('')||'Sin movimientos')+'</section>').join('')
 }
 async function downloadReport(b){
  const r=getReport(),seq=version;b.disabled=true;b.textContent='Preparando PDF…';
@@ -28936,7 +28937,7 @@ async function buildPDF(r,include=true,progress=null,anexos={}){
  txt('Comparación de ingresos y gastos',40,y,13,true);y+=26;
  for(const [k,n,c] of [['Ingresos',r.inc,green],['Gastos',r.out,red]]){txt(k,40,y,10);rect(118,y+2,323,9,pale);if(n)rect(118,y+2,323*n/Math.max(r.inc,r.out,1),9,c);txt(money(n),554,y,10,true,c,true);y+=23}
  for(const [title,cols,items] of r.tables){
- const annual=cols[0]==='Mes',xs=annual?[50,290,410,543]:[50,115,445,543];
+ const annual=cols[0]==='Mes',xs=annual?[50,290,410,543]:[50,r.activity?125:115,445,543];
  function head(){if(y>700)page();y+=13;txt(title,40,y,14,true);y+=24;rect(40,y,515,23,navy);cols.forEach((v,i)=>txt(v,xs[i],y+6,9,true,'FFFFFF',i>=(annual?1:2)));y+=23}
  head();if(!items.length){txt('Sin movimientos registrados',50,y+8,10,false,slate);y+=29}
  items.forEach((a,j)=>{let lines=annual?[a[1]]:wrap(a[1],224,9.5),h=(reportMode===1?9:15)+lines.length*13;if(y+h>778){page();head()}if(!(j%2))rect(40,y,515,h,pale);txt(a[0],50,y+7,9,false,slate);lines.forEach((l,i)=>txt(l,xs[1],y+7+i*13,9.5,false,navy,annual));for(let i=2;i<4;i++)txt(a[i],xs[i],y+7,9.5,true,navy,true);y+=h})
@@ -28962,7 +28963,7 @@ async function buildPDF(r,include=true,progress=null,anexos={}){
   }catch{missing.push('No se pudo revisar Facturas-gastos · '+month(mes))}
  }
  for(const [i,row] of expenses.entries()){
- const title=row.monthly?'Facturas del mes · '+month(row.date):'G'+(i+1)+' · '+groupName(row),detail=row.monthly?'Facturas-gastos   /   Sin asignar a una actividad':(row.raw?String(row.raw[1]).slice(0,10):row.date)+'   /   Gasto registrado '+money(row.out);
+ const title=row.monthly?'Facturas del mes · '+month(row.date):(r.activity?(row.out?'Gasto':row.inc?'Ingreso':'Traslado'):'G'+(i+1))+' · '+groupName(row),detail=row.monthly?'Facturas-gastos   /   Sin asignar a una actividad':(row.raw?String(row.raw[1]).slice(0,10):row.date)+'   /   '+(row.out?'Gasto registrado ':row.inc?'Ingreso registrado ':'Traslado registrado ')+money(row.out||row.inc||Math.abs(row.bank||0));
  if(!row.files?.length){if(monthly.has(row.date))continue;missing.push(title+' · '+money(row.out)+' · Sin comprobante adjunto');continue}
  for(const [j,ref] of row.files.entries()){
  if(seq!==version)throw Error('Sesión finalizada');
@@ -28981,7 +28982,7 @@ async function buildPDF(r,include=true,progress=null,anexos={}){
  try{const im=new Image();im.src=url;await im.decode();const scale=Math.min(1,2400/Math.max(im.naturalWidth,im.naturalHeight)),cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(scale*im.naturalWidth));cv.height=Math.max(1,Math.round(scale*im.naturalHeight));let ctx=cv.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);ctx.drawImage(im,0,0,cv.width,cv.height);img=await pdf.embedJpg(cv.toDataURL('image/jpeg',.91));cv.width=1}finally{URL.revokeObjectURL(url)}
  }
  }
- page();txt('COMPROBANTES DE GASTOS    /    '+(j+1)+' DE '+row.files.length,40,y,10,true,slate);y+=21;
+ page();txt((r.activity?'COMPROBANTES DE '+(row.out?'GASTOS':row.inc?'INGRESOS':'TRASLADOS'):'COMPROBANTES DE GASTOS')+'    /    '+(j+1)+' DE '+row.files.length,40,y,10,true,slate);y+=21;
  for(const l of wrap(title,495,14)){txt(l,40,y,14,true);y+=19}
  txt(detail,40,y,11,true);y+=22;
  if(ref.id||result.preview){txt((result.preview?'Vista previa de Drive · ':'')+(ref.id?ref.name.slice(0,55)+(ref.importe?'   /   '+money(ref.importe):''):''),40,y,10,false,slate);y+=18}
