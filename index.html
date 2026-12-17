@@ -28797,7 +28797,18 @@ function entry(t,old=null,voiding=false){
  };dialog.showModal()
 }
 const emailStorageKeyPF='pf.economia.lastEmail';
-function restoreEmailPF(){try{$('email').value=localStorage.getItem(emailStorageKeyPF)||''}catch{}}
+let rememberedEmailPF='';
+function saveEmailPF(value){
+ if(!value)return; rememberedEmailPF=value;
+ try{localStorage.setItem(emailStorageKeyPF,value)}catch{}
+ try{document.cookie='pfLastEmail='+encodeURIComponent(value)+'; Max-Age=31536000; Path=/economia-pf/; SameSite=Lax; Secure'}catch{}
+}
+function restoreEmailPF(){
+ let value=rememberedEmailPF;
+ try{value=value||localStorage.getItem(emailStorageKeyPF)||''}catch{}
+ try{value=value||decodeURIComponent(document.cookie.split('; ').find(x=>x.startsWith('pfLastEmail='))?.slice(12)||'')}catch{}
+ if(value){rememberedEmailPF=value;$('email').value=value; $('email').defaultValue=value}
+}
 restoreEmailPF();
 function logout(message='Sesión cerrada.'){
  document.getElementById('pdfReady')?.close();
@@ -28813,12 +28824,12 @@ window.addEventListener('pagehide',e=>{if(!e.persisted)logout('')});
 window.addEventListener('pageshow',e=>{if(e.persisted&&token&&Date.now()>=expiryPF)logout('Sesión vencida. Vuelve a entrar.')});
 let expiryPF=0;
 $('login').onsubmit=async e=>{
- e.preventDefault();const seq=++version;$('enter').disabled=true;$('msg').textContent='Verificando acceso…';
+ e.preventDefault();const submittedEmailPF=$('email').value.trim();const seq=++version;$('enter').disabled=true;$('msg').textContent='Verificando acceso…';
  try{
- let r=await send({accion:'entrar',correo:$('email').value.trim(),clave:$('pass').value});
+ let r=await send({accion:'entrar',correo:submittedEmailPF,clave:$('pass').value});
  if(seq!==version)return;
  if(!r.ok||!r.token){$('msg').textContent=r.error||'Revisa el correo y la contraseña.';return}
- try{localStorage.setItem(emailStorageKeyPF,$('email').value.trim())}catch{}
+ saveEmailPF(submittedEmailPF);
  token=r.token;$('pass').value='';$('msg').textContent='Consultando Google Sheets…';
  expiryPF=Date.now()+29*60000;timer=setTimeout(()=>logout('Sesión vencida. Vuelve a entrar.'),29*60000);
  const response=await send({accion:'consultar',token});
