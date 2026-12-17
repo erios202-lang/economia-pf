@@ -28872,7 +28872,7 @@ async function downloadReport(b){
  const url=URL.createObjectURL(file);
  const panel=document.createElement('dialog');
  panel.style.cssText='max-width:min(90vw,420px);padding:22px;border:none;border-radius:20px;color:#102043';
- panel.innerHTML='<h2>Informe listo</h2><p style="overflow-wrap:anywhere"></p><button class="primary full">Compartir o guardar PDF</button><small role="status"></small><a style="display:block;text-align:center;padding:16px" target="_blank" rel="noopener">Descargar PDF</a><button class="full">Volver a informes</button>';
+ panel.innerHTML='<h2>Informe listo</h2><p style="overflow-wrap:anywhere"></p><button class="primary full">Compartir o guardar PDF</button><small role="status"></small><a style="display:block;text-align:center;padding:16px">Descargar PDF</a><button class="full">Volver a informes</button>';
  const [share,back]=panel.querySelectorAll('button'),link=panel.querySelector('a'),status=panel.querySelector('small');
  panel.querySelector('p').textContent=name;
  link.href=url;link.download=name;
@@ -28885,15 +28885,19 @@ async function downloadReport(b){
  let supported=false;
  try{supported=!!navigator.share&&navigator.canShare({files:[file]});if(supported&&!navigator.canShare(data))delete data.text}catch{}
  share.hidden=!supported;
+ const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+ if(ios&&supported)link.hidden=true;
+ if(ios&&supported)link.style.display='none';
  if(supported)status.textContent='Si WhatsApp omite el mensaje, puedes copiarlo de arriba.';
  share.onclick=async()=>{
   if(seq!==version)return;
   share.disabled=true;
   try{await navigator.share(data);status.textContent='Puedes volver a informes.'}
-  catch(e){status.textContent=e.name==='AbortError'?'Puedes volver a intentarlo.':'Usa Descargar PDF para guardar una copia.'}
+  catch(e){status.textContent=e.name==='AbortError'?'Puedes volver a intentarlo.':(ios?'Intenta compartir o guardar el PDF nuevamente.':'Usa Descargar PDF para guardar una copia.')}
   finally{share.disabled=false}
  };
  back.onclick=()=>panel.close();
+ panel.addEventListener('cancel',()=>{if(share.disabled)share.disabled=false});
  panel.id='pdfReady';
  panel.onclose=()=>{URL.revokeObjectURL(url);panel.remove()};
  document.body.appendChild(panel);panel.showModal();
